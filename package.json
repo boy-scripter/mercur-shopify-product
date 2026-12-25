@@ -1,0 +1,99 @@
+{
+  "name": "@acme/mercur-shopify-product",
+  "version": "0.1.0",
+  "description": "Mercur plugin that syncs Shopify products into Mercur: one master product, one offer per vendor.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mercurjs/mercur",
+    "directory": "packages/plugins/magento2-connector"
+  },
+  "author": "Mercur",
+  "license": "MIT",
+  "files": [
+    ".medusa/server"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    "./workflows": "./.medusa/server/src/workflows/index.js",
+    "./types": "./.medusa/server/src/lib/types.js",
+    "./.medusa/server/src/modules/*": "./.medusa/server/src/modules/*/index.js",
+    "./modules/*": {
+      "types": "./.medusa/server/src/modules/*/index.d.ts",
+      "default": "./.medusa/server/src/modules/*/index.js"
+    },
+    "./providers/*": {
+      "types": "./.medusa/server/src/providers/*/index.d.ts",
+      "default": "./.medusa/server/src/providers/*/index.js"
+    },
+    "./*": "./.medusa/server/src/*.js",
+    "./admin": {
+      "import": "./.medusa/server/src/admin/index.mjs",
+      "default": "./.medusa/server/src/admin/index.js"
+    }
+  },
+  "keywords": [
+    "medusa-plugin",
+    "medusa-v2",
+    "mercur",
+    "marketplace",
+    "shopify"
+  ],
+  "scripts": {
+    "build": "rm -rf .medusa && tsc --declaration --outDir .medusa/server && bun run build:dashboards",
+    "build:dashboards": "bun ./node_modules/@mercurjs/cli/dist/index.js dashboard:build --app admin --src src/admin --out .medusa/server/src/admin/index.mjs",
+    "typecheck:admin": "tsc -p src/admin/tsconfig.json",
+    "dev": "medusa plugin:develop",
+    "prepublishOnly": "tsc --declaration --outDir .medusa/server && bun run build:dashboards"
+  },
+  "devDependencies": {
+    "@medusajs/admin-sdk": "2.23.2",
+    "@medusajs/cli": "2.23.2",
+    "@medusajs/core-flows": "2.23.2",
+    "@medusajs/framework": "2.23.2",
+    "@medusajs/icons": "2.23.2",
+    "@medusajs/medusa": "2.23.2",
+    "@medusajs/test-utils": "2.23.2",
+    "@medusajs/types": "2.23.2",
+    "@medusajs/ui": "4.3.2",
+    "@mercurjs/admin": "2.5.0",
+    "@mercurjs/cli": "2.5.0",
+    "@mercurjs/client": "2.5.0",
+    "@mercurjs/core": "2.5.0",
+    "@mercurjs/dashboard-sdk": "2.5.0",
+    "@mercurjs/dashboard-shared": "2.5.0",
+    "@mercurjs/types": "2.5.0",
+    "@swc/core": "^1.16.30",
+    "@tanstack/react-query": "5.64.2",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "7.18.1",
+    "ts-node": "^10.9.2",
+    "typescript": "5.9.3",
+    "yalc": "^1.0.0-pre.53"
+  },
+  "peerDependencies": {
+    "@medusajs/core-flows": ">=2.22.3 <2.24.0",
+    "@medusajs/framework": ">=2.22.3 <2.24.0",
+    "@medusajs/medusa": ">=2.22.3 <2.24.0",
+    "@mercurjs/client": ">=2.5.0",
+    "@mercurjs/core": ">=2.5.0",
+    "@mercurjs/dashboard-sdk": ">=2.5.0",
+    "@mercurjs/dashboard-shared": ">=2.5.0",
+    "@mercurjs/types": ">=2.5.0",
+    "@medusajs/icons": ">=2.23.0",
+    "@medusajs/ui": ">=4.3.0",
+    "@tanstack/react-query": "^5.64.2",
+    "@tanstack/react-table": "^8.20.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.0.0"
+  },
+  "dependencies": {
+    "@shopify/shopify-api": "15.1.4"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}
