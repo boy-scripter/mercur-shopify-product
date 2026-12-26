@@ -50,6 +50,39 @@ const MORE_VARIANTS_QUERY = `
   }
 `
 
+const WEBHOOKS_QUERY = `
+  query Webhooks($topics: [WebhookSubscriptionTopic!], $cursor: String) {
+    webhookSubscriptions(first: 100, topics: $topics, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id topic uri }
+    }
+  }
+`
+
+const CREATE_WEBHOOK_MUTATION = `
+  mutation CreateWebhook($topic: WebhookSubscriptionTopic!, $webhookSubscription: WebhookSubscriptionInput!) {
+    webhookSubscriptionCreate(topic: $topic, webhookSubscription: $webhookSubscription) {
+      userErrors { message }
+    }
+  }
+`
+
+const DELETE_WEBHOOK_MUTATION = `
+  mutation DeleteWebhook($id: ID!) {
+    webhookSubscriptionDelete(id: $id) {
+      userErrors { message }
+    }
+  }
+`
+
+export type WebhookSubscription = { id: string; topic: string; uri: string }
+type UserErrors = { userErrors: { message: string }[] }
+
+function assertNoUserErrors(action: string, { userErrors }: UserErrors): void {
+  if (!userErrors.length) return
+  throw new Error(`Shopify could not ${action}: ${userErrors.map((error) => error.message).join("; ")}`)
+}
+
 type PageInfo = { hasNextPage: boolean; endCursor: string | null }
 type VariantConnection = { pageInfo: PageInfo; nodes: GraphqlVariant[] }
 type ProductNode = GraphqlProduct & { variants: VariantConnection }
@@ -83,6 +116,33 @@ export class ShopifyClient {
     const node = data.productByIdentifier
     if (!node) return null
     return normalizeGraphqlProduct(node, await this.collectVariants(node))
+  }
+
+  /** Webhooks this Shopify app created through the API for these topics. */
+  async listWebhooks(topics: readonly string[]): Promise<WebhookSubscription[]> {
+    const subscriptions: WebhookSubscription[] = []
+    let cursor: string | null = null
+    do {
+      const data: { webhookSubscriptions: { pageInfo: PageInfo; nodes: WebhookSubscription[] } } =
+        await this.graphql(WEBHOOKS_QUERY, { topics, cursor })
+      const { nodes, pageInfo } = data.webhookSubscriptions
+      subscriptions.push(...nodes)
+      cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null
+    } while (cursor)
+    return subscriptions
+  }
+
+  async createWebhook(topic: string, uri: string): Promise<void> {
+    const data = await this.graphql<{ webhookSubscriptionCreate: UserErrors }>(CREATE_WEBHOOK_MUTATION, {
+      topic,
+      webhookSubscription: { uri, format: "JSON" },
+    })
+    assertNoUserErrors(`create the ${topic} webhook`, data.webhookSubscriptionCreate)
+  }
+
+  async deleteWebhook(id: string): Promise<void> {
+    const data = await this.graphql<{ webhookSubscriptionDelete: UserErrors }>(DELETE_WEBHOOK_MUTATION, { id })
+    assertNoUserErrors("remove the webhook", data.webhookSubscriptionDelete)
   }
 
   private async collectVariants(product: ProductNode): Promise<GraphqlVariant[]> {

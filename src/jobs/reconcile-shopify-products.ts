@@ -1,8 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { DEFAULT_RECONCILE_SCHEDULE, SHOPIFY_SYNC_MODULE } from "../lib/constants"
+import { SHOPIFY_SYNC_MODULE } from "../lib/constants"
 import { enqueueRows } from "../lib/enqueue"
 import { formatError } from "../lib/errors"
+import { EVERY_MINUTE, runScheduledJob } from "../lib/scheduled-job"
 import { ShopifyClient } from "../lib/shopify/client"
 import { createLog, updateLog } from "../lib/sync-log"
 import type { ShopifySyncModuleService } from "../modules/shopify-sync"
@@ -11,16 +12,22 @@ const MAX_ERROR_LENGTH = 4000
 
 type QueuedRow = { id: string; shopify_product_id: string; pending_action: "sync" | "delete" }
 
+/** Nightly by default; time and on/off are set in Admin -> Shopify Sync -> Settings. */
+export default async function reconcileShopifyProducts(container: MedusaContainer) {
+  await runScheduledJob(container, "reconcile", (settings) =>
+    reconcile(container, settings.reconcile_deletes)
+  )
+}
+
 /**
- * Nightly: walks the whole Shopify catalog and queues any product whose stored
+ * Walks the whole Shopify catalog and queues any product whose stored
  * payload is missing (new product, missed `products/create`) or out of date
  * (missed `products/update`). This catches webhook deliveries that never arrived.
  *
  * Deleted products (rows we hold that no longer exist on Shopify) are only
- * queued for deletion when the `reconcileDeletes` option / SHOPIFY_RECONCILE_DELETE
- * is enabled; otherwise they are counted and reported in the log row.
+ * queued for deletion when the `reconcile_deletes` setting is on; otherwise they are counted and reported in the log row.
  */
-export default async function reconcileShopifyProducts(container: MedusaContainer) {
+async function reconcile(container: MedusaContainer, deleteEnabled: boolean): Promise<string> {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const service = container.resolve<ShopifySyncModuleService>(SHOPIFY_SYNC_MODULE)
   const client = new ShopifyClient(service.getOptions())
@@ -56,7 +63,6 @@ export default async function reconcileShopifyProducts(container: MedusaContaine
       { take: null, select: ["id", "shopify_product_id", "status", "pending_action"] }
     )
     const missing = rows.filter((row) => !seen.has(row.shopify_product_id))
-    const deleteEnabled = service.getOptions().reconcileDeletes
     if (deleteEnabled) {
       for (const row of missing) {
         await service.updateShopifyProductSyncs({
@@ -74,10 +80,12 @@ export default async function reconcileShopifyProducts(container: MedusaContaine
     }
 
     const queued = await enqueueRows(container, toQueue)
+    const message =
+      `${changed} changed, ${unchanged} unchanged, ${missing.length} missing, ${queued} queued` +
+      (queuedDeletes ? ` (${queuedDeletes} queued for delete)` : deleteEnabled ? "" : " (deletes disabled)")
     await updateLog(container, log?.id, {
       status: "success",
-      message: `${changed} changed, ${unchanged} unchanged, ${missing.length} missing, ${queued} queued` +
-        (queuedDeletes ? ` (${queuedDeletes} queued for delete)` : deleteEnabled ? "" : " (deletes disabled)"),
+      message,
       duration_ms: Date.now() - started,
       metadata: {
         changed,
@@ -93,6 +101,7 @@ export default async function reconcileShopifyProducts(container: MedusaContaine
         `Shopify reconcile: ${changed} changed, ${queued} queued, ${queuedDeletes} deleted, ${unchanged} unchanged`
       )
     }
+    return message
   } catch (error) {
     await updateLog(container, log?.id, {
       status: "failed",
@@ -107,5 +116,5 @@ export default async function reconcileShopifyProducts(container: MedusaContaine
 
 export const config = {
   name: "reconcile-shopify-products",
-  schedule: process.env.SHOPIFY_RECONCILE_SCHEDULE ?? DEFAULT_RECONCILE_SCHEDULE,
+  schedule: EVERY_MINUTE,
 }

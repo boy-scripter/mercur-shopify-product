@@ -1,9 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import {
-  DEFAULT_AUTO_RESUME_MAX,
-  DEFAULT_BATCH_SIZE,
-  DEFAULT_STUCK_MINUTES,
   EVENT_ATTEMPTS,
   MAX_RUN_FAILURES,
   SHOPIFY_SYNC_MODULE,
@@ -19,30 +16,22 @@ import { deleteShopifyProductWorkflow, syncShopifyProductWorkflow } from "../wor
 /**
  * Tracked runs: Sync Unsynced / Sync All.
  *
- * - The product list is stored on the run; only ONE batch (SHOPIFY_SYNC_BATCH_SIZE, default 20)
+ * - The product list is stored on the run; only ONE batch (`batch_size` setting, default 20)
  *   is queued at a time. The next batch is queued when the current one finishes.
  * - Products inside a batch run strictly one after another.
  * - `current_seq` is a fencing token: every batch and every resume gets a new one. A job that
  *   wakes up late with an old seq stops, so a resumed batch is never processed twice.
- * - `last_progress_at` moves after every product. No movement for SHOPIFY_SYNC_STUCK_MINUTES
+ * - `last_progress_at` moves after every product. No movement for `stuck_minutes` (settings)
  *   = stuck -> Resume (manual, or the optional auto-resume job).
  */
 
 const svc = (container: MedusaContainer) =>
   container.resolve<ShopifySyncModuleService>(SHOPIFY_SYNC_MODULE)
 
-const envInt = (name: string, fallback: number) => {
-  const n = Number(process.env[name])
-  return Number.isInteger(n) && n > 0 ? n : fallback
-}
-
-export const stuckAfterMs = () => envInt("SHOPIFY_SYNC_STUCK_MINUTES", DEFAULT_STUCK_MINUTES) * 60_000
-export const autoResumeEnabled = () => process.env.SHOPIFY_SYNC_AUTO_RESUME === "true"
-export const autoResumeMax = () => envInt("SHOPIFY_SYNC_AUTO_RESUME_MAX", DEFAULT_AUTO_RESUME_MAX)
-
 export const idleMs = (run: Pick<RunRecord, "last_progress_at">) =>
   Date.now() - new Date(run.last_progress_at).getTime()
-export const isStuck = (run: RunRecord) => run.status === "running" && idleMs(run) > stuckAfterMs()
+export const isStuck = (run: RunRecord, stuckMinutes: number) =>
+  run.status === "running" && idleMs(run) > stuckMinutes * 60_000
 
 const isUniqueViolation = (error: unknown) =>
   /duplicate key|unique constraint|23505/i.test(
@@ -89,7 +78,7 @@ export async function startRun(container: MedusaContainer, type: RunType): Promi
   if (!rows.length) return null
 
   const items: RunItem[] = rows.map((row) => ({ s: row.shopify_product_id, a: row.pending_action }))
-  const batchSize = service.getOptions().batchSize ?? DEFAULT_BATCH_SIZE
+  const { batch_size: batchSize } = await service.getSettings()
   const batchEnd = Math.min(batchSize, items.length)
 
   let run: RunRecord
@@ -261,7 +250,8 @@ export async function resumeRun(container: MedusaContainer, runId: string): Prom
   if (run.status !== "running") {
     throw new MedusaError(MedusaError.Types.CONFLICT, `This run is already ${run.status}`)
   }
-  if (!isStuck(run)) {
+  const { stuck_minutes: stuckMinutes } = await service.getSettings()
+  if (!isStuck(run, stuckMinutes)) {
     throw new MedusaError(
       MedusaError.Types.CONFLICT,
       `This run is still making progress (last product finished ${Math.round(idleMs(run) / 1000)}s ago). Resume is only for stuck runs.`

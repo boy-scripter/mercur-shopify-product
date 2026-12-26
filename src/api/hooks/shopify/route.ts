@@ -27,7 +27,9 @@ const REPROCESSABLE = ["received", "error"]
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const service = req.scope.resolve<ShopifySyncModuleService>(SHOPIFY_SYNC_MODULE)
   const { webhookSecret, clientSecret } = service.getOptions()
-  const secret = webhookSecret ?? clientSecret ?? ""
+  // Webhooks created by the plugin are signed with the client secret; ones created by hand
+  // in the Shopify admin are signed with the store's own webhook secret. Accept both.
+  const secrets = [webhookSecret, clientSecret].filter((secret): secret is string => !!secret)
 
   const topic = header(req, "x-shopify-topic")
   const webhookId = header(req, "x-shopify-webhook-id")
@@ -45,7 +47,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   const rawBody = (req as MedusaRequest & { rawBody?: Buffer }).rawBody
   const signature = header(req, "x-shopify-hmac-sha256") ?? undefined
-  if (!isValidShopifyWebhook(rawBody, signature, secret)) {
+  const isSigned = secrets.some((secret) => isValidShopifyWebhook(rawBody, signature, secret))
+  if (!isSigned) {
     // No webhook_id stored: a valid redelivery must not be treated as a duplicate of this one.
     await createLog(req.scope, {
       ...base,

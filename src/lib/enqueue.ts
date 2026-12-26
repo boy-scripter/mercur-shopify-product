@@ -1,7 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
-  DEFAULT_BATCH_SIZE,
   EVENT_ATTEMPTS,
   SHOPIFY_SYNC_MODULE,
   ShopifySyncEvents,
@@ -17,14 +16,14 @@ type Row = { id: string; shopify_product_id: string; pending_action: SyncAction 
 export type BatchItem = { shopify_product_id: string; action: SyncAction }
 
 /**
- * Marks rows `queued` and emits one event per batch of SHOPIFY_SYNC_BATCH_SIZE products.
+ * Marks rows `queued` and emits one event per batch of `batch_size` (settings) products.
  * The batch subscriber processes its products one by one (concurrency 1), so a
  * 5000-product Sync All is 250 small jobs instead of 5000 simultaneous workflows.
  */
 export async function enqueueRows(container: MedusaContainer, rows: Row[]) {
   const service = container.resolve<ShopifySyncModuleService>(SHOPIFY_SYNC_MODULE)
   const eventBus = container.resolve(Modules.EVENT_BUS)
-  const batchSize = service.getOptions().batchSize ?? DEFAULT_BATCH_SIZE
+  const { batch_size: batchSize } = await service.getSettings()
 
   for (let i = 0; i < rows.length; i += MARK_CHUNK) {
     const chunk = rows.slice(i, i + MARK_CHUNK)

@@ -51,6 +51,12 @@ export const DEFAULT_LOG_PURGE_SCHEDULE = "0 3 * * *"
 /** How often the stuck-run auto-resume job runs (server time). Override with SHOPIFY_AUTO_RESUME_SCHEDULE. */
 export const DEFAULT_AUTO_RESUME_SCHEDULE = "*/5 * * * *"
 
+/** How often the plugin checks that its Shopify webhooks still exist. */
+export const DEFAULT_WEBHOOK_CHECK_SCHEDULE = "0 * * * *"
+
+/** Path of the webhook endpoint (src/api/hooks/shopify). */
+export const WEBHOOK_PATH = "/hooks/shopify"
+
 /** Max handles / URLs accepted by one manual sync request (it runs inside the request). */
 export const MAX_MANUAL_HANDLES = 10
 

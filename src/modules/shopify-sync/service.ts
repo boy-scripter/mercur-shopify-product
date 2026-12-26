@@ -10,6 +10,8 @@ import {
   SyncStatus,
 } from "../../lib/constants"
 import { formatError } from "../../lib/errors"
+import { defaultSettings, EMPTY_JOB_STATE, mergeSettings } from "../../lib/settings"
+import type { JobKey, JobState, ShopifySyncSettings } from "../../lib/settings"
 import type {
   RunInput,
   RunPatch,
@@ -23,6 +25,9 @@ import type {
 import { ShopifyProductSync } from "./models/shopify-product-sync"
 import { ShopifySyncLog } from "./models/shopify-sync-log"
 import { ShopifySyncRun } from "./models/shopify-sync-run"
+import { ShopifySyncSetting } from "./models/shopify-sync-setting"
+
+const SETTINGS_KEY = "settings"
 
 const toPositiveInt = (value: unknown, fallback: number): number => {
   const n = Number(value)
@@ -96,7 +101,12 @@ function resolveOptions(options: Partial<ShopifySyncOptions> = {}): ShopifySyncO
   }
 }
 
-class ShopifySyncModuleService extends MedusaService({ ShopifyProductSync, ShopifySyncLog, ShopifySyncRun }) {
+class ShopifySyncModuleService extends MedusaService({
+  ShopifyProductSync,
+  ShopifySyncLog,
+  ShopifySyncRun,
+  ShopifySyncSetting,
+}) {
   protected readonly options_: ShopifySyncOptions
 
   constructor(container: Record<string, unknown>, options: Partial<ShopifySyncOptions>) {
@@ -107,6 +117,47 @@ class ShopifySyncModuleService extends MedusaService({ ShopifyProductSync, Shopi
 
   getOptions(): ShopifySyncOptions {
     return this.options_
+  }
+
+  /* ---------- settings edited in the admin ---------- */
+
+  /** Saved settings over the plugin options. `saved_at` is null until the first save. */
+  async getSettingsRecord(): Promise<{ settings: ShopifySyncSettings; saved_at: Date | null }> {
+    const row = await this.findSetting_(SETTINGS_KEY)
+    const defaults = defaultSettings(this.options_)
+    if (!row) return { settings: defaults, saved_at: null }
+    // Safe cast: this key is only written by saveSettings, after schema validation.
+    const saved = row.value as unknown as Partial<ShopifySyncSettings>
+    return { settings: mergeSettings(defaults, saved), saved_at: new Date(row.updated_at) }
+  }
+
+  async getSettings(): Promise<ShopifySyncSettings> {
+    return (await this.getSettingsRecord()).settings
+  }
+
+  async saveSettings(settings: ShopifySyncSettings): Promise<void> {
+    await this.saveSetting_(SETTINGS_KEY, settings)
+  }
+
+  async getJobState(key: JobKey): Promise<JobState> {
+    const row = await this.findSetting_(`job:${key}`)
+    // Safe cast: `job:*` keys are only written by saveJobState.
+    return { ...EMPTY_JOB_STATE, ...(row?.value as unknown as Partial<JobState> | undefined) }
+  }
+
+  async saveJobState(key: JobKey, patch: Partial<JobState>): Promise<void> {
+    await this.saveSetting_(`job:${key}`, { ...(await this.getJobState(key)), ...patch })
+  }
+
+  private async findSetting_(key: string) {
+    const [row] = await this.listShopifySyncSettings({ key }, { take: 1 })
+    return row ?? null
+  }
+
+  private async saveSetting_(key: string, value: Record<string, unknown>) {
+    const existing = await this.findSetting_(key)
+    if (existing) await this.updateShopifySyncSettings({ id: existing.id, value })
+    else await this.createShopifySyncSettings({ key, value })
   }
 
   /** Webhook create/update: store the latest payload and queue the row. */

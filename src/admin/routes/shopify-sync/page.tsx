@@ -1,10 +1,11 @@
 import { defineRouteConfig } from "@medusajs/admin-sdk"
 import { CloudArrowDown } from "@medusajs/icons"
-import { Button, Container, DropdownMenu, Heading, StatusBadge, Table, Text, toast } from "@medusajs/ui"
+import { Button, Container, DropdownMenu, Heading, StatusBadge, Table, Text, toast, usePrompt } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { DeleteProductModal } from "../../components/delete-product-modal"
+import { FilterSelect } from "../../components/filter-select"
 import { LogsTable } from "../../components/logs-table"
 import { ManualSyncModal } from "../../components/manual-sync-modal"
 import { PreviewDiffModal } from "../../components/preview-diff-modal"
@@ -39,6 +40,7 @@ const STATUS_COLOR: Record<SyncStatus, "grey" | "blue" | "green" | "red" | "oran
 const ShopifySyncPage = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const prompt = usePrompt()
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState<SyncStatus | undefined>()
   const [tab, setTab] = useState<"products" | "logs">("products")
@@ -88,6 +90,17 @@ const ShopifySyncPage = () => {
     onSuccess: () => (refresh(), toast.success("Product queued again")),
     onError,
   })
+  const confirmSyncAll = async () => {
+    const isConfirmed = await prompt({
+      title: "Sync all products?",
+      description: "Re-syncs every product from the stored Shopify data. This can take a long time.",
+      confirmText: "Sync all",
+      cancelText: "Cancel",
+      variant: "confirmation",
+    })
+    if (isConfirmed) syncAll.mutate()
+  }
+
   /** Product detail pages are /products/:id (history router; basename handled by react-router). */
   const openProduct = (id: string) => navigate(`/products/${id}`)
 
@@ -119,18 +132,13 @@ const ShopifySyncPage = () => {
               </Button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end">
-              <DropdownMenu.Item
-                onClick={() => {
-                  if (window.confirm("Re-sync ALL products from the stored Shopify data? This can take a long time.")) {
-                    syncAll.mutate()
-                  }
-                }}
-              >
-                Sync all products
-              </DropdownMenu.Item>
+              <DropdownMenu.Item onClick={confirmSyncAll}>Sync all products</DropdownMenu.Item>
               <DropdownMenu.Item onClick={() => syncPrices.mutate()}>Sync prices only</DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu>
+          <Button size="small" variant="secondary" asChild>
+            <Link to="/shopify-sync/settings">Settings</Link>
+          </Button>
         </div>
       </div>
 
@@ -150,21 +158,16 @@ const ShopifySyncPage = () => {
       {tab === "products" && (
         <>
       <div className="flex items-center gap-2 px-6 py-3">
-        <select
-          className="bg-ui-bg-field text-ui-fg-base shadow-borders-base rounded-md px-2 py-1 text-sm"
-          value={status ?? ""}
-          onChange={(event) => {
-            setStatus((event.target.value || undefined) as SyncStatus | undefined)
+        <FilterSelect
+          label="Filter by status"
+          allLabel={`All (${STATUSES.reduce((sum, s) => sum + (data?.counts[s] ?? 0), 0)})`}
+          options={STATUSES.map((s) => ({ value: s, label: `${STATUS_LABEL[s]} (${data?.counts[s] ?? 0})` }))}
+          value={status}
+          onChange={(next) => {
+            setStatus(next)
             setPage(0)
           }}
-        >
-          <option value="">All ({STATUSES.reduce((sum, s) => sum + (data?.counts[s] ?? 0), 0)})</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]} ({data?.counts[s] ?? 0})
-            </option>
-          ))}
-        </select>
+        />
       </div>
 
       <div style={{ overflowX: "auto" }}>

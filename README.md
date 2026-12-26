@@ -28,8 +28,24 @@ automatically. Set `accessToken` instead only if you prefer a static token.
 
 ## Shopify webhooks
 
-In Shopify, create `products/create`, `products/update`, `products/delete`
-webhooks, format JSON, API version 2026-10, URL `https://<api>/hooks/shopify`.
+The plugin creates the `products/create`, `products/update` and `products/delete` webhooks
+itself: within a minute of server start, and again on every "Check webhooks" run (hourly),
+because Shopify removes a webhook after repeated failed deliveries. It needs the public https
+URL of this API: set it in Admin -> Shopify Sync -> **Settings**, or with
+`SHOPIFY_WEBHOOK_BASE_URL` (option `webhookBaseUrl`; falls back to `MEDUSA_BACKEND_URL` /
+`MERCUR_BACKEND_URL`). Without one, nothing is created.
+
+- Webhooks of the same app with another URL are listed in Settings, never changed automatically.
+- Webhooks created by hand in the Shopify admin are not visible to the plugin. Delete them, or
+  every product change arrives twice.
+- The payload version of these webhooks is the one set on the Shopify app (use 2026-10).
+
+## Settings (no redeploy)
+
+Admin -> Shopify Sync -> **Settings**: job times, time zone, on/off and "Run now", batch size, log
+retention, stuck/auto-resume limits and reconcile deletes. Changes apply on the next minute.
+The `SHOPIFY_*` env values and plugin options for these are only the defaults: after the first
+save, the saved settings win. Credentials, currency and shipping profile stay in the config.
 
 ## Flow
 
@@ -64,5 +80,4 @@ webhooks, format JSON, API version 2026-10, URL `https://<api>/hooks/shopify`.
   `SHOPIFY_RECONCILE_DELETE=1` (option `reconcileDeletes`); otherwise they are counted in the
   reconcile log row. Appears as log source `reconcile`.
 
-Run `bunx medusa db:migrate` (new table `shopify_sync_log`, then a migration that adds the
-`reconcile` log source).
+Run `bunx medusa db:migrate` after every plugin update.

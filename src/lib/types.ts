@@ -15,6 +15,11 @@ export type ShopifySyncOptions = {
   accessToken?: string
   /** Secret used to sign webhooks (HMAC-SHA256). Falls back to clientSecret. */
   webhookSecret?: string
+  /**
+   * Public https URL of this API, used to create the Shopify webhooks automatically
+   * (env SHOPIFY_WEBHOOK_BASE_URL). Can also be set in Admin -> Shopify Sync -> Settings.
+   */
+  webhookBaseUrl?: string
   /** Shipping profile attached to every master product and every vendor offer. */
   shippingProfileId: string
   /** ISO currency code the Shopify prices are in, e.g. "usd". */

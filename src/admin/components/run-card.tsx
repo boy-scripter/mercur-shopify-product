@@ -1,4 +1,4 @@
-import { Button, StatusBadge, Text, toast } from "@medusajs/ui"
+import { Button, StatusBadge, Text, toast, usePrompt } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { client } from "../lib/client"
@@ -18,6 +18,7 @@ const failuresText = (run: RunRow) =>
  */
 export const RunCard = () => {
   const queryClient = useQueryClient()
+  const prompt = usePrompt()
   const [failuresOf, setFailuresOf] = useState<RunRow | null>(null)
 
   const { data } = useQuery({
@@ -37,6 +38,16 @@ export const RunCard = () => {
     onSuccess: () => (done(), toast.success("Run cancelled")),
     onError: toastError,
   })
+
+  const confirmCancel = async (id: string) => {
+    const isConfirmed = await prompt({
+      title: "Cancel this run?",
+      description: "Products already synced stay synced.",
+      confirmText: "Cancel run",
+      cancelText: "Keep running",
+    })
+    if (isConfirmed) cancel.mutate(id)
+  }
 
   const active = data?.active ?? null
   const last = data?.recent.find((run) => run.status !== "running") ?? null
@@ -67,9 +78,7 @@ export const RunCard = () => {
               size="small"
               variant="secondary"
               isLoading={cancel.isPending}
-              onClick={() => {
-                if (window.confirm("Cancel this run? Products already synced stay synced.")) cancel.mutate(active.id)
-              }}
+              onClick={() => confirmCancel(active.id)}
             >
               Cancel
             </Button>

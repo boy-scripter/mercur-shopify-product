@@ -138,6 +138,38 @@ export type FreshSyncOutput = { ok: true; product_id?: string }
 export type DeleteProductInput = { $id: string; mode: "hard" | "soft" }
 export type DeleteProductOutput = { deleted: true }
 
+export type JobKey = "reconcile" | "purge" | "auto_resume" | "webhooks"
+export type JobSettings = { enabled: boolean; schedule: string }
+
+export type ShopifySyncSettings = {
+  timezone: string
+  jobs: Record<JobKey, JobSettings>
+  webhook_base_url: string | null
+  batch_size: number
+  log_retention_days: number
+  reconcile_deletes: boolean
+  stuck_minutes: number
+  auto_resume_max: number
+}
+
+export type JobInfo = {
+  key: JobKey
+  last_run_at: string | null
+  next_run_at: string | null
+  status: "running" | "success" | "failed" | null
+  message: string | null
+  run_requested: boolean
+}
+
+export type SettingsOutput = { settings: ShopifySyncSettings; jobs: JobInfo[] }
+
+export type WebhookSubscription = { id: string; topic: string; uri: string }
+export type WebhooksOutput = {
+  url: string | null
+  topics: { topic: string; active: boolean }[]
+  others: WebhookSubscription[]
+}
+
 /** Mirrors `client.admin.shopifySync.*` (kebab-case path, `$` prefix for path params). */
 export type ShopifySyncClient = {
   admin: {
@@ -172,6 +204,16 @@ export type ShopifySyncClient = {
       syncAll: { mutate: (input?: object) => Promise<QueuedOutput> }
       syncPrices: { mutate: (input?: object) => Promise<StartedOutput> }
       syncManual: { mutate: (input: { handles: string[] }) => Promise<ManualSyncOutput> }
+      settings: {
+        query: () => Promise<SettingsOutput>
+        mutate: (input: ShopifySyncSettings) => Promise<SettingsOutput>
+        jobs: { $key: { run: { mutate: (input: { $key: JobKey }) => Promise<{ requested: true }> } } }
+        webhooks: {
+          query: () => Promise<WebhooksOutput>
+          mutate: (input?: object) => Promise<{ message: string }>
+          remove: { mutate: (input: { id: string }) => Promise<{ removed: true }> }
+        }
+      }
       logs: { query: (input?: ListLogsInput) => Promise<ListLogsOutput> }
       runs: {
         query: () => Promise<RunsOutput>

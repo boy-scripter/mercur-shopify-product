@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { client } from "../lib/client"
 import type { LogSource, LogStatus, SyncLogRow } from "../lib/routes"
+import { FilterSelect } from "./filter-select"
 import { TextDetailModal } from "./text-detail-modal"
 import { TruncatedText } from "./truncated-text"
 
@@ -31,9 +32,10 @@ const STATUS_COLOR: Record<LogStatus, "grey" | "blue" | "green" | "red" | "orang
   error: "red",
 }
 
-const SELECT_CLASS = "bg-ui-bg-field text-ui-fg-base shadow-borders-base rounded-md px-2 py-1 text-sm"
-
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
+
+const STATUS_OPTIONS = STATUSES.map((value) => ({ value, label: capitalize(value) }))
+const SOURCE_OPTIONS = SOURCES.map((value) => ({ value, label: capitalize(value) }))
 
 const productUrl = (row: SyncLogRow) =>
   row.shop_domain && row.handle ? `https://${row.shop_domain}/products/${row.handle}` : null
@@ -76,38 +78,26 @@ export const LogsTable = () => {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 px-6 py-3">
-        <select
-          aria-label="Filter by status"
-          className={SELECT_CLASS}
-          value={status ?? ""}
-          onChange={(event) => {
-            setStatus(STATUSES.find((s) => s === event.target.value))
+        <FilterSelect
+          label="Filter by status"
+          allLabel="All statuses"
+          options={STATUS_OPTIONS}
+          value={status}
+          onChange={(next) => {
+            setStatus(next)
             setPage(0)
           }}
-        >
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {capitalize(s)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by source"
-          className={SELECT_CLASS}
-          value={source ?? ""}
-          onChange={(event) => {
-            setSource(SOURCES.find((s) => s === event.target.value))
+        />
+        <FilterSelect
+          label="Filter by source"
+          allLabel="All sources"
+          options={SOURCE_OPTIONS}
+          value={source}
+          onChange={(next) => {
+            setSource(next)
             setPage(0)
           }}
-        >
-          <option value="">All sources</option>
-          {SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {capitalize(s)}
-            </option>
-          ))}
-        </select>
+        />
         <div className="ml-auto w-64">
           <Input
             size="small"
