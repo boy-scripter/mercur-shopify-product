@@ -1,11 +1,13 @@
 import { Button, Input, StatusBadge, Table, Text } from "@medusajs/ui"
-import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import { client } from "../lib/client"
 import type { LogSource, LogStatus, SyncLogRow } from "../lib/routes"
 import { TextDetailModal } from "./text-detail-modal"
+import { TruncatedText } from "./truncated-text"
 
 const PAGE_SIZE = 20
+const SEARCH_DELAY_MS = 400
 const STATUSES: LogStatus[] = [
   "received",
   "queued",
@@ -29,6 +31,10 @@ const STATUS_COLOR: Record<LogStatus, "grey" | "blue" | "green" | "red" | "orang
   error: "red",
 }
 
+const SELECT_CLASS = "bg-ui-bg-field text-ui-fg-base shadow-borders-base rounded-md px-2 py-1 text-sm"
+
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
+
 const productUrl = (row: SyncLogRow) =>
   row.shop_domain && row.handle ? `https://${row.shop_domain}/products/${row.handle}` : null
 
@@ -40,7 +46,17 @@ export const LogsTable = () => {
   const [search, setSearch] = useState("")
   const [detail, setDetail] = useState<SyncLogRow | null>(null)
 
-  const q = search.trim() || undefined
+  const [q, setQ] = useState<string | undefined>()
+
+  // Search only after typing stops, not on every key press.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQ(search.trim() || undefined)
+      setPage(0)
+    }, SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [search])
+
   const { data, isLoading } = useQuery({
     queryKey: ["shopify-sync", "logs", page, status, source, q],
     queryFn: () =>
@@ -52,55 +68,69 @@ export const LogsTable = () => {
         q,
       }),
     refetchInterval: 5000,
+    placeholderData: keepPreviousData, // no empty flash while a new filter loads
   })
 
   const pageCount = Math.max(1, Math.ceil((data?.count ?? 0) / PAGE_SIZE))
-  const reset = () => setPage(0)
 
   return (
     <>
-      <div className="flex flex-col gap-2 px-6 py-3">
-        <div className="flex flex-wrap gap-2">
-          <Button size="small" variant={status ? "secondary" : "primary"} onClick={() => (setStatus(undefined), reset())}>
-            All statuses
-          </Button>
+      <div className="flex flex-wrap items-center gap-2 px-6 py-3">
+        <select
+          aria-label="Filter by status"
+          className={SELECT_CLASS}
+          value={status ?? ""}
+          onChange={(event) => {
+            setStatus(STATUSES.find((s) => s === event.target.value))
+            setPage(0)
+          }}
+        >
+          <option value="">All statuses</option>
           {STATUSES.map((s) => (
-            <Button key={s} size="small" variant={status === s ? "primary" : "secondary"} onClick={() => (setStatus(s), reset())}>
-              {s}
-            </Button>
+            <option key={s} value={s}>
+              {capitalize(s)}
+            </option>
           ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="small" variant={source ? "secondary" : "primary"} onClick={() => (setSource(undefined), reset())}>
-            All sources
-          </Button>
+        </select>
+        <select
+          aria-label="Filter by source"
+          className={SELECT_CLASS}
+          value={source ?? ""}
+          onChange={(event) => {
+            setSource(SOURCES.find((s) => s === event.target.value))
+            setPage(0)
+          }}
+        >
+          <option value="">All sources</option>
           {SOURCES.map((s) => (
-            <Button key={s} size="small" variant={source === s ? "primary" : "secondary"} onClick={() => (setSource(s), reset())}>
-              {s}
-            </Button>
+            <option key={s} value={s}>
+              {capitalize(s)}
+            </option>
           ))}
-          <div className="ml-auto w-64">
-            <Input
-              size="small"
-              placeholder="Search handle, product id, webhook id"
-              value={search}
-              onChange={(event) => (setSearch(event.target.value), reset())}
-            />
-          </div>
+        </select>
+        <div className="ml-auto w-64">
+          <Input
+            size="small"
+            aria-label="Search logs"
+            placeholder="Search handle, product id, webhook id"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </div>
       </div>
 
-      <Table>
+      <div style={{ overflowX: "auto" }}>
+        <Table style={{ tableLayout: "fixed", minWidth: 1100 }}>
         <Table.Header>
           <Table.Row>
-            <Table.HeaderCell>Time</Table.HeaderCell>
-            <Table.HeaderCell>Source</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 190 }}>Time</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 90 }}>Source</Table.HeaderCell>
             <Table.HeaderCell>Topic / URL</Table.HeaderCell>
             <Table.HeaderCell>Product</Table.HeaderCell>
-            <Table.HeaderCell>Status</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 140 }}>Status</Table.HeaderCell>
             <Table.HeaderCell>Result</Table.HeaderCell>
-            <Table.HeaderCell>Took</Table.HeaderCell>
-            <Table.HeaderCell />
+            <Table.HeaderCell style={{ width: 75 }}>Took</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 110 }} />
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -108,7 +138,9 @@ export const LogsTable = () => {
             <Table.Row>
               <td colSpan={8} style={{ padding: "12px 16px" }}>
                 <Text size="small" className="text-ui-fg-subtle">
-                  No log entries yet. Webhook deliveries and syncs show up here.
+                  {status || source || q
+                    ? "No log entries match these filters."
+                    : "No log entries yet. Webhook deliveries and syncs show up here."}
                 </Text>
               </td>
             </Table.Row>
@@ -120,18 +152,20 @@ export const LogsTable = () => {
                 <Table.Cell className="whitespace-nowrap">{new Date(row.created_at).toLocaleString()}</Table.Cell>
                 <Table.Cell>{row.source}</Table.Cell>
                 <Table.Cell>
-                  <div>{row.topic ?? "-"}</div>
-                  <Text size="xsmall" className="text-ui-fg-subtle">
-                    {row.url ?? ""}
-                  </Text>
+                  <TruncatedText text={row.topic} />
+                  {row.url && (
+                    <Text as="div" size="xsmall" className="text-ui-fg-subtle">
+                      <TruncatedText text={row.url} />
+                    </Text>
+                  )}
                 </Table.Cell>
                 <Table.Cell>
                   {link ? (
                     <a href={link} target="_blank" rel="noreferrer" className="text-ui-fg-interactive">
-                      {row.handle}
+                      <TruncatedText text={row.handle} />
                     </a>
                   ) : (
-                    row.handle ?? row.shopify_product_id ?? "-"
+                    <TruncatedText text={row.handle ?? row.shopify_product_id} />
                   )}
                 </Table.Cell>
                 <Table.Cell>
@@ -142,8 +176,11 @@ export const LogsTable = () => {
                     </Text>
                   )}
                 </Table.Cell>
-                <Table.Cell className="max-w-[320px] truncate" title={row.error ?? row.message ?? undefined}>
-                  {row.error ?? row.message ?? "-"}
+                <Table.Cell>
+                  <TruncatedText
+                    text={row.error ?? row.message}
+                    onOpen={row.error ? () => setDetail(row) : undefined}
+                  />
                 </Table.Cell>
                 <Table.Cell>{row.duration_ms != null ? `${(row.duration_ms / 1000).toFixed(1)}s` : "-"}</Table.Cell>
                 <Table.Cell>
@@ -155,7 +192,8 @@ export const LogsTable = () => {
             )
           })}
         </Table.Body>
-      </Table>
+        </Table>
+      </div>
 
       <Table.Pagination
         count={data?.count ?? 0}

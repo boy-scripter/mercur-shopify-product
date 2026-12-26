@@ -2,8 +2,8 @@ import { Button, StatusBadge, Text, toast } from "@medusajs/ui"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { client } from "../lib/client"
-import { toMessage } from "../lib/format-error"
 import type { RunRow } from "../lib/routes"
+import { toastError } from "../lib/toast-error"
 import { TextDetailModal } from "./text-detail-modal"
 
 const idleText = (seconds: number) =>
@@ -30,12 +30,12 @@ export const RunCard = () => {
   const resume = useMutation({
     mutationFn: (id: string) => client.admin.shopifySync.runs.$id.resume.mutate({ $id: id }),
     onSuccess: () => (done(), toast.success("Run resumed")),
-    onError: (error: unknown) => toast.error(toMessage(error)),
+    onError: toastError,
   })
   const cancel = useMutation({
     mutationFn: (id: string) => client.admin.shopifySync.runs.$id.cancel.mutate({ $id: id }),
     onSuccess: () => (done(), toast.success("Run cancelled")),
-    onError: (error: unknown) => toast.error(toMessage(error)),
+    onError: toastError,
   })
 
   const active = data?.active ?? null

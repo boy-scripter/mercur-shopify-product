@@ -2,8 +2,8 @@ import { Button, Checkbox, FocusModal, Heading, RadioGroup, Text, toast } from "
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { client } from "../lib/client"
-import { toMessage } from "../lib/format-error"
 import type { SyncRow } from "../lib/routes"
+import { toastError } from "../lib/toast-error"
 
 type Props = { row: SyncRow | null; onClose: () => void; onDone: () => void }
 
@@ -33,7 +33,12 @@ export const SyncOptionsModal = ({ row, onClose, onDone }: Props) => {
         return client.admin.shopifySync.products.$id.freshSync.mutate({ $id: row.id, source })
       }
       if (source === "live") {
-        return client.admin.shopifySync.syncManual.mutate({ handles: [row.handle!] })
+        if (!row.handle) throw new Error("This product has no Shopify handle")
+        const { results } = await client.admin.shopifySync.syncManual.mutate({ handles: [row.handle] })
+        // The endpoint answers 200 even when a product fails; the outcome is in `results`.
+        const failure = results.find((result) => !result.ok)
+        if (failure) throw new Error(failure.error ?? "Sync failed")
+        return results
       }
       return client.admin.shopifySync.products.$id.sync.mutate({ $id: row.id })
     },
@@ -42,7 +47,11 @@ export const SyncOptionsModal = ({ row, onClose, onDone }: Props) => {
       queryClient.invalidateQueries({ queryKey: ["shopify-sync"] })
       onDone()
     },
-    onError: (error) => toast.error(toMessage(error)),
+    onError: (error) => {
+      toastError(error)
+      // A failed sync can still change the row and adds a log entry.
+      queryClient.invalidateQueries({ queryKey: ["shopify-sync"] })
+    },
   })
 
   const cancel = () => !run.isPending && onClose()

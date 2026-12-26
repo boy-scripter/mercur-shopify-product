@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { client } from "../lib/client"
 import { toMessage } from "../lib/format-error"
 import type { PreviewOutput } from "../lib/routes"
+import { toastError } from "../lib/toast-error"
 
 type Props = { rowId: string | null; onClose: () => void; onDone: () => void }
 
@@ -35,7 +36,7 @@ export const PreviewDiffModal = ({ rowId, onClose, onDone }: Props) => {
       onDone()
       queryClient.invalidateQueries({ queryKey: ["shopify-sync", "products"] })
     },
-    onError: (error) => toast.error(toMessage(error)),
+    onError: toastError,
   })
 
   return (

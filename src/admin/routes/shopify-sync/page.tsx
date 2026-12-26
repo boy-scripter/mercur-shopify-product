@@ -11,9 +11,10 @@ import { PreviewDiffModal } from "../../components/preview-diff-modal"
 import { RunCard } from "../../components/run-card"
 import { SyncOptionsModal } from "../../components/sync-options-modal"
 import { TextDetailModal } from "../../components/text-detail-modal"
+import { TruncatedText } from "../../components/truncated-text"
 import { client } from "../../lib/client"
-import { toMessage } from "../../lib/format-error"
 import type { SyncRow, SyncStatus } from "../../lib/routes"
+import { toastError } from "../../lib/toast-error"
 
 const PAGE_SIZE = 20
 const QUERY_KEY = ["shopify-sync", "products"]
@@ -60,7 +61,7 @@ const ShopifySyncPage = () => {
 
   // Products, runs and logs all live under ["shopify-sync", ...].
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["shopify-sync"] })
-  const onError = (error: unknown) => toast.error(toMessage(error))
+  const onError = toastError
 
   const pull = useMutation({
     mutationFn: () => client.admin.shopifySync.pull.mutate({}),
@@ -166,16 +167,17 @@ const ShopifySyncPage = () => {
         </select>
       </div>
 
-      <Table className="table-fixed">
+      <div style={{ overflowX: "auto" }}>
+        <Table style={{ tableLayout: "fixed", minWidth: 1100 }}>
         <Table.Header>
           <Table.Row>
-            <Table.HeaderCell className="w-[26%]">Product</Table.HeaderCell>
-            <Table.HeaderCell className="w-[16%]">Shopify ID</Table.HeaderCell>
-            <Table.HeaderCell className="w-[10%]">Status</Table.HeaderCell>
-            <Table.HeaderCell className="w-[8%]">Attempts</Table.HeaderCell>
-            <Table.HeaderCell className="w-[20%]">Last error</Table.HeaderCell>
-            <Table.HeaderCell className="w-[12%]">Synced</Table.HeaderCell>
-            <Table.HeaderCell className="w-[8%]" />
+            <Table.HeaderCell>Product</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 150 }}>Shopify ID</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 120 }}>Status</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 85 }}>Attempts</Table.HeaderCell>
+            <Table.HeaderCell>Last error</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 185 }}>Synced</Table.HeaderCell>
+            <Table.HeaderCell style={{ width: 255 }} />
           </Table.Row>
         </Table.Header>
         <Table.Body>
@@ -190,32 +192,24 @@ const ShopifySyncPage = () => {
           )}
           {data?.products.map((row) => (
             <Table.Row key={row.id}>
-              <Table.Cell className="truncate" title={row.title}>
-                {row.title}
+              <Table.Cell>
+                <TruncatedText text={row.title} />
               </Table.Cell>
-              <Table.Cell className="truncate" title={row.shopify_product_id}>
-                {row.shopify_product_id}
+              <Table.Cell>
+                <TruncatedText text={row.shopify_product_id} />
               </Table.Cell>
               <Table.Cell>
                 <StatusBadge color={STATUS_COLOR[row.status]}>{STATUS_LABEL[row.status]}</StatusBadge>
               </Table.Cell>
               <Table.Cell>{row.attempts}</Table.Cell>
               <Table.Cell>
-                {row.last_error ? (
-                  <button
-                    type="button"
-                    className="text-ui-fg-interactive block w-full truncate text-left"
-                    title={row.last_error}
-                    onClick={() => setErrorDetail({ title: row.title, body: row.last_error as string })}
-                  >
-                    {row.last_error}
-                  </button>
-                ) : (
-                  "-"
-                )}
+                <TruncatedText
+                  text={row.last_error}
+                  onOpen={() => setErrorDetail({ title: row.title, body: row.last_error ?? "" })}
+                />
               </Table.Cell>
-              <Table.Cell className="truncate" title={row.synced_at ? new Date(row.synced_at).toLocaleString() : undefined}>
-                {row.synced_at ? new Date(row.synced_at).toLocaleString() : "-"}
+              <Table.Cell>
+                <TruncatedText text={row.synced_at ? new Date(row.synced_at).toLocaleString() : null} />
               </Table.Cell>
               <Table.Cell className="whitespace-nowrap">
                 <div className="flex gap-2">
@@ -249,7 +243,8 @@ const ShopifySyncPage = () => {
             </Table.Row>
           ))}
         </Table.Body>
-      </Table>
+        </Table>
+      </div>
 
       <Table.Pagination
         count={data?.count ?? 0}

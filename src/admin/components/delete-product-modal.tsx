@@ -2,8 +2,8 @@ import { Button, FocusModal, Heading, Text, toast } from "@medusajs/ui"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { client } from "../lib/client"
-import { toMessage } from "../lib/format-error"
 import type { SyncRow } from "../lib/routes"
+import { toastError } from "../lib/toast-error"
 
 type Props = { row: SyncRow | null; onClose: () => void; onDone: () => void }
 
@@ -25,7 +25,7 @@ export const DeleteProductModal = ({ row, onClose, onDone }: Props) => {
       queryClient.invalidateQueries({ queryKey: ["shopify-sync"] })
       onDone()
     },
-    onError: (error) => toast.error(toMessage(error)),
+    onError: toastError,
   })
 
   const cancel = () => !del.isPending && onClose()

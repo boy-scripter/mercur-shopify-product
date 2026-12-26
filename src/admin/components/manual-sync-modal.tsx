@@ -1,9 +1,9 @@
 import { Button, FocusModal, Heading, StatusBadge, Text, Textarea, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
-import { toMessage } from "../lib/format-error"
 import { client } from "../lib/client"
 import type { ManualSyncResult } from "../lib/routes"
+import { toastError } from "../lib/toast-error"
 
 const MAX_HANDLES = 10
 
@@ -28,7 +28,7 @@ export const ManualSyncModal = ({ open, onClose, onDone }: Props) => {
       if (failed) toast.error(`${failed} of ${results.length} failed`)
       else toast.success(`${results.length} synced`)
     },
-    onError: (error) => toast.error(toMessage(error)),
+    onError: toastError,
   })
 
   return (
