@@ -6,7 +6,7 @@
 // medusa-config.ts
 plugins: [
   {
-    resolve: "@acme/mercur-shopify-product",
+    resolve: "@xross-dev/mercur-shopify-product",
     options: {
       shopDomain: process.env.SHOPIFY_SHOP_DOMAIN,       // my-shop.myshopify.com
       clientId: process.env.SHOPIFY_CLIENT_ID,           // Shopify app Client ID

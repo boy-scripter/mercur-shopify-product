@@ -15,7 +15,7 @@ then linked into your Mercur backend.
 # in this folder (mercur-shopify-product)
 bun install
 bun run build        # tsc + admin dashboard -> .medusa/server
-bunx yalc publish    # publishes @acme/mercur-shopify-product to the yalc store
+bunx yalc publish    # publishes @xross-dev/mercur-shopify-product to the yalc store
 ```
 
 `yalc publish` runs `prepublishOnly`, which rebuilds server + admin dashboard
@@ -33,9 +33,9 @@ bun run dev          # medusa plugin:develop
 
 ```bash
 # in your Mercur backend folder
-bun add @acme/mercur-shopify-product@file:.yalc/@acme/mercur-shopify-product
+bun add @xross-dev/mercur-shopify-product@file:.yalc/@xross-dev/mercur-shopify-product
 # or, if using yalc CLI directly:
-# bunx yalc add @acme/mercur-shopify-product
+# bunx yalc add @xross-dev/mercur-shopify-product
 ```
 
 Add the plugin to `medusa-config.ts`:
@@ -43,7 +43,7 @@ Add the plugin to `medusa-config.ts`:
 ```ts
 plugins: [
   {
-    resolve: "@acme/mercur-shopify-product",
+    resolve: "@xross-dev/mercur-shopify-product",
     options: {
       shopDomain: process.env.SHOPIFY_SHOP_DOMAIN,
       clientId: process.env.SHOPIFY_CLIENT_ID,

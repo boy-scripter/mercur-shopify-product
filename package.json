@@ -1,5 +1,5 @@
 {
-  "name": "@acme/mercur-shopify-product",
+  "name": "@xross-dev/mercur-shopify-product",
   "version": "0.1.0",
   "description": "Mercur plugin that syncs Shopify products into Mercur: one master product, one offer per vendor.",
   "repository": {
@@ -95,5 +95,8 @@
   },
   "engines": {
     "node": ">=22.22.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

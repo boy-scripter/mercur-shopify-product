@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@acme/mercur-shopify-sync-plugin",
+      "name": "@xross-dev/mercur-shopify-product",
       "dependencies": {
         "@shopify/shopify-api": "15.1.4",
       },
