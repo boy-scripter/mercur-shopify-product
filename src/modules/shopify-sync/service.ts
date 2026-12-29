@@ -98,6 +98,7 @@ function resolveOptions(options: Partial<ShopifySyncOptions> = {}): ShopifySyncO
     autoResumeSchedule:
       options.autoResumeSchedule ?? process.env.SHOPIFY_AUTO_RESUME_SCHEDULE ?? DEFAULT_AUTO_RESUME_SCHEDULE,
     reconcileDeletes: toBoolean(options.reconcileDeletes ?? process.env.SHOPIFY_RECONCILE_DELETE, false),
+    runOnBoot: toBoolean(options.runOnBoot ?? process.env.SHOPIFY_RUN_ON_BOOT, true),
   }
 }
 

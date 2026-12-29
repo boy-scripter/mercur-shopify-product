@@ -51,6 +51,11 @@ export type ShopifySyncOptions = {
    * (env SHOPIFY_RECONCILE_DELETE).
    */
   reconcileDeletes?: boolean
+  /**
+   * Check the Shopify webhooks as soon as the server starts. Default true (env SHOPIFY_RUN_ON_BOOT).
+   * When false, only the schedule (hourly by default) and "Run now" trigger the check.
+   */
+  runOnBoot?: boolean
 }
 
 export type ShopifyVariant = {

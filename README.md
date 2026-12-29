@@ -35,6 +35,9 @@ URL of this API: set it in Admin -> Shopify Sync -> **Settings**, or with
 `SHOPIFY_WEBHOOK_BASE_URL` (option `webhookBaseUrl`; falls back to `MEDUSA_BACKEND_URL` /
 `MERCUR_BACKEND_URL`). Without one, nothing is created.
 
+To skip the check at server start, set the plugin option `runOnBoot: false` (or
+`SHOPIFY_RUN_ON_BOOT=false`). The hourly check and "Run now" still work.
+
 - Webhooks of the same app with another URL are listed in Settings, never changed automatically.
 - Webhooks created by hand in the Shopify admin are not visible to the plugin. Delete them, or
   every product change arrives twice.
