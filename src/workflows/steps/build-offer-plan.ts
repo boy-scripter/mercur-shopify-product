@@ -6,8 +6,8 @@ export type { CreateOfferInput, OfferPlan, UpdateOfferInput, VariantMapping } fr
 
 /**
  * One master variant, one offer per vendor. Every vendor gets the Shopify price
- * and the single configured shipping profile. Inventory is not managed and
- * backorders are allowed, so the offer is always orderable.
+ * and the single configured shipping profile. Inventory and backorder settings
+ * are only set on new offers; updates keep what is set in Mercur.
  */
 export const buildOfferPlanStep = createStep(
   { name: "build-shopify-offer-plan", maxRetries: STEP_MAX_RETRIES },

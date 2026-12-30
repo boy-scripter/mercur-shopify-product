@@ -1,6 +1,6 @@
 {
   "name": "@xross-dev/mercur-shopify-product",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mercur plugin that syncs Shopify products into Mercur: one master product, one offer per vendor.",
   "repository": {
     "type": "git",

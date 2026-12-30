@@ -28,14 +28,17 @@ type ExistingOffer = {
   id: string
   seller_id: string
   variant_id: string
+  manage_inventory: boolean
+  allow_backorder: boolean
   metadata: Record<string, unknown> | null
   prices: (OfferPrice & { id: string })[]
 }
 
 /**
  * One master variant, one offer per vendor. Every vendor gets the Shopify price
- * and the single configured shipping profile. Inventory is not managed and
- * backorders are allowed, so the offer is always orderable.
+ * and the single configured shipping profile. New offers start with inventory
+ * unmanaged and backorders allowed, so they are orderable straight away. Updates
+ * send back each offer's current settings, so whatever is set in Mercur is kept.
  *
  * Returns the plan (for the workflow) plus a change summary (for previews):
  * `price_changes` counts offers whose base price actually differs, so a preview
@@ -72,6 +75,8 @@ export async function buildOfferPlan(args: {
       "id",
       "seller_id",
       "variant_id",
+      "manage_inventory",
+      "allow_backorder",
       "metadata",
       "prices.id",
       "prices.amount",
@@ -103,8 +108,8 @@ export async function buildOfferPlan(args: {
         plan.update.push({
           id: existing.id,
           shipping_profile_id: shippingProfileId,
-          manage_inventory: false,
-          allow_backorder: true,
+          manage_inventory: existing.manage_inventory,
+          allow_backorder: existing.allow_backorder,
           metadata: { ...(existing.metadata ?? {}), ...metadata },
           prices,
         })

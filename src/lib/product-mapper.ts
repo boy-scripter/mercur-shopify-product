@@ -32,12 +32,12 @@ const alignOptions = (variant: ShopifyVariant, optionTitles: string[]) =>
     ])
   )
 
+/** Defaults for new variants only: updates must keep the settings made in Mercur. */
+const NEW_VARIANT_INVENTORY = { manage_inventory: false, allow_backorder: true }
+
 const variantFields = (variant: ShopifyVariant, optionTitles: string[]): VariantFields => ({
   title: variant.title,
   sku: variant.sku ?? undefined,
-  // Inventory quantity is not managed: variants are always orderable.
-  manage_inventory: false,
-  allow_backorder: true,
   options: alignOptions(variant, optionTitles),
 })
 
@@ -100,6 +100,7 @@ export function buildSyncPlan(args: {
         options: shopify.options.map((o) => ({ title: o.name, values: o.values })),
         variants: shopify.variants.map((variant) => ({
           ...variantFields(variant, optionTitles),
+          ...NEW_VARIANT_INVENTORY,
           metadata: { [VARIANT_METADATA_KEY]: variant.id },
         })),
       },
@@ -121,6 +122,7 @@ export function buildSyncPlan(args: {
     } else {
       base.variants_create.push({
         ...variantFields(variant, optionTitles),
+        ...NEW_VARIANT_INVENTORY,
         metadata: { [VARIANT_METADATA_KEY]: variant.id },
       })
     }
