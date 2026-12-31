@@ -1,10 +1,13 @@
-import type { ShopifyProduct, ShopifySyncOptions } from "../types"
+import type { ApiVersion } from "@shopify/shopify-api"
+import type { ShopifyProduct, ShopifySyncOptions, VariantMeasurements } from "../types"
 import {
   GraphqlProduct,
   GraphqlVariant,
   normalizeGraphqlProduct,
+  toNumericId,
 } from "./normalize"
 import { getShopifyAccessSession, getShopifySession } from "./webhook"
+import { toMeasurements, type ShopifyMeasurement } from "./measurements"
 
 const PRODUCTS_PAGE_SIZE = 50
 const VARIANTS_PAGE_SIZE = 100
@@ -50,6 +53,29 @@ const MORE_VARIANTS_QUERY = `
   }
 `
 
+/** First API version with `packedDimensions`. Used for this one query, whatever version the plugin runs on. */
+const MEASUREMENTS_API_VERSION = "2027-01"
+
+/** Separate from VARIANT_FIELDS: nested in the 50-product page it could pass Shopify's 1,000-point query limit. */
+const VARIANT_MEASUREMENTS_QUERY = `
+  query VariantMeasurements($id: ID!, $cursor: String) {
+    product(id: $id) {
+      variants(first: ${VARIANTS_PAGE_SIZE}, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id
+          inventoryItem {
+            measurement {
+              weight { value unit }
+              packedDimensions { length width height unit }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
 const WEBHOOKS_QUERY = `
   query Webhooks($topics: [WebhookSubscriptionTopic!], $cursor: String) {
     webhookSubscriptions(first: 100, topics: $topics, after: $cursor) {
@@ -86,6 +112,10 @@ function assertNoUserErrors(action: string, { userErrors }: UserErrors): void {
 type PageInfo = { hasNextPage: boolean; endCursor: string | null }
 type VariantConnection = { pageInfo: PageInfo; nodes: GraphqlVariant[] }
 type ProductNode = GraphqlProduct & { variants: VariantConnection }
+type MeasuredVariantNode = { id: string; inventoryItem: { measurement: ShopifyMeasurement } }
+type MeasuredVariantsPage = {
+  product: { variants: { pageInfo: PageInfo; nodes: MeasuredVariantNode[] } } | null
+}
 
 export class ShopifyClient {
   constructor(private readonly options: ShopifySyncOptions) {}
@@ -116,6 +146,26 @@ export class ShopifyClient {
     const node = data.productByIdentifier
     if (!node) return null
     return normalizeGraphqlProduct(node, await this.collectVariants(node))
+  }
+
+  /** Numeric variant id -> weight and packed size. */
+  async getVariantMeasurements(shopifyProductId: string): Promise<Map<string, VariantMeasurements>> {
+    const measurements = new Map<string, VariantMeasurements>()
+    let cursor: string | null = null
+    do {
+      const data: MeasuredVariantsPage = await this.graphql(
+        VARIANT_MEASUREMENTS_QUERY,
+        { id: `gid://shopify/Product/${shopifyProductId}`, cursor },
+        MEASUREMENTS_API_VERSION
+      )
+      if (!data.product) return measurements
+      const { nodes, pageInfo } = data.product.variants
+      for (const node of nodes) {
+        measurements.set(toNumericId(node.id), toMeasurements(node.inventoryItem.measurement))
+      }
+      cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null
+    } while (cursor)
+    return measurements
   }
 
   /** Webhooks this Shopify app created through the API for these topics. */
@@ -159,10 +209,18 @@ export class ShopifyClient {
     return variants
   }
 
-  private async graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  private async graphql<T>(
+    query: string,
+    variables: Record<string, unknown>,
+    apiVersion?: string
+  ): Promise<T> {
     const shopify = getShopifySession(this.options)
     const session = await getShopifyAccessSession(this.options)
-    const client = new shopify.clients.Graphql({ session })
+    const client = new shopify.clients.Graphql({
+      session,
+      // Safe cast: the SDK's enum only lists the versions known when it was released.
+      ...(apiVersion && { apiVersion: apiVersion as ApiVersion }),
+    })
     const response = await client.request<T>(query, { variables })
 
     if (response.errors) {

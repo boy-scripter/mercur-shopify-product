@@ -3,6 +3,8 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { SHOPIFY_SYNC_MODULE, STEP_MAX_RETRIES } from "../../lib/constants"
 import { findExistingProduct } from "../../lib/matching/product-matchers"
 import { buildSyncPlan } from "../../lib/product-mapper"
+import { ShopifyClient } from "../../lib/shopify/client"
+import { withMeasurements } from "../../lib/shopify/measurements"
 import type { ShopifyProduct } from "../../lib/types"
 import type { ShopifySyncModuleService } from "../../modules/shopify-sync"
 
@@ -20,7 +22,11 @@ export const buildSyncPlanStep = createStep(
       )
     }
 
-    const shopify = row.payload as unknown as ShopifyProduct
+    const options = service.getOptions()
+    const shopify = await withMeasurements(
+      new ShopifyClient(options),
+      row.payload as unknown as ShopifyProduct
+    )
     const existing = await findExistingProduct({
       container,
       shopify,
@@ -28,7 +34,7 @@ export const buildSyncPlanStep = createStep(
     })
 
     return new StepResponse(
-      buildSyncPlan({ rowId: row.id, shopify, existing, options: service.getOptions() })
+      buildSyncPlan({ rowId: row.id, shopify, existing, options })
     )
   }
 )

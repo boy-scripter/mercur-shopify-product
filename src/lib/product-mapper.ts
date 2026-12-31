@@ -39,6 +39,7 @@ const variantFields = (variant: ShopifyVariant, optionTitles: string[]): Variant
   title: variant.title,
   sku: variant.sku ?? undefined,
   options: alignOptions(variant, optionTitles),
+  ...variant.measurements,
 })
 
 const productFields = (shopify: ShopifyProduct, shippingProfileId: string) => ({

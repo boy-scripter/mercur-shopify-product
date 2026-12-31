@@ -58,6 +58,14 @@ export type ShopifySyncOptions = {
   runOnBoot?: boolean
 }
 
+/** Named and measured like Mercur's variant fields: grams and centimetres. Unset in Shopify = left out. */
+export type VariantMeasurements = {
+  weight?: number
+  length?: number
+  width?: number
+  height?: number
+}
+
 export type ShopifyVariant = {
   id: string
   title: string
@@ -66,6 +74,8 @@ export type ShopifyVariant = {
   price: string
   /** Option name -> option value. */
   options: Record<string, string>
+  /** Only set by `withMeasurements`: product webhooks and stored payloads do not carry them. */
+  measurements?: VariantMeasurements
 }
 
 export type ShopifyProduct = {

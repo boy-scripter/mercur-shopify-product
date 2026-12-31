@@ -119,6 +119,10 @@ tunnel (ngrok/Cloudflare). Invalid HMAC signatures get `401`.
 
 - **One master product** per Shopify product (title, description, images,
   options/variants), tagged `metadata.shopify_product_id` / `shopify_variant_id`.
+- **Variant weight and packed size** (length, width, height) from Shopify, saved in grams and
+  centimetres. Read live at each sync, because product webhooks do not include them. A value that is
+  empty in Shopify does not overwrite the one entered in Mercur. This one query uses Shopify API
+  version 2027-01, the first with packed dimensions.
 - **One offer per vendor/seller** on every variant, with the Shopify price,
   your configured shipping profile, backorders allowed.
 

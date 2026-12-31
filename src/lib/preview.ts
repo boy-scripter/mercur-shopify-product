@@ -4,8 +4,12 @@ import { findExistingProduct } from "./matching/product-matchers"
 import { matchVariant } from "./matching/variant-matchers"
 import { buildOfferPlan, VariantMapping } from "./offer-plan"
 import { buildSyncPlan } from "./product-mapper"
+import { ShopifyClient } from "./shopify/client"
+import { withMeasurements } from "./shopify/measurements"
 import { queryAll } from "./query"
 import type { ShopifyProduct, ShopifySyncOptions } from "./types"
+
+const MEASUREMENT_FIELDS = ["weight", "length", "width", "height"] as const
 
 type UpdateFields = {
   title?: string
@@ -65,7 +69,10 @@ export async function buildPreview(
   row: PreviewRow,
   options: ShopifySyncOptions
 ): Promise<PreviewOutput> {
-  const shopify = row.payload as unknown as ShopifyProduct
+  const shopify = await withMeasurements(
+    new ShopifyClient(options),
+    row.payload as unknown as ShopifyProduct
+  )
   const existing = await findExistingProduct({ container, shopify, trackedProductId: row.product_id })
   const plan = buildSyncPlan({ rowId: row.id, shopify, existing, options })
 
@@ -125,6 +132,7 @@ export async function buildPreview(
       !existingVariant ||
       !sameText(u.title, existingVariant.title) ||
       (u.sku ?? null) !== existingVariant.sku ||
+      MEASUREMENT_FIELDS.some((field) => u[field] !== undefined && u[field] !== existingVariant[field]) ||
       Object.entries(u.options ?? {}).map(([name, value]) => `${name}=${value}`).sort().join("|") !==
         signature(existingVariant.options ?? [])
     if (changed) {

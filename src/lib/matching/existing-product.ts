@@ -5,6 +5,12 @@ export type ExistingVariant = {
   id: string
   sku: string | null
   title: string | null
+  /** Grams. */
+  weight: number | null
+  /** Centimetres. */
+  length: number | null
+  width: number | null
+  height: number | null
   /** Option title + value pairs, in product-option order (title = the product option's title). */
   options: { title: string; value: string }[]
   metadata: Record<string, unknown> | null
@@ -36,6 +42,10 @@ const PRODUCT_FIELDS = [
   "variants.id",
   "variants.sku",
   "variants.title",
+  "variants.weight",
+  "variants.length",
+  "variants.width",
+  "variants.height",
   "variants.options.value",
   "variants.metadata",
 ]
@@ -66,6 +76,10 @@ export async function loadProduct(
       id: v.id,
       sku: v.sku ?? null,
       title: v.title ?? null,
+      weight: v.weight ?? null,
+      length: v.length ?? null,
+      width: v.width ?? null,
+      height: v.height ?? null,
       options: (v.options ?? []).map((o: any, index: number) => ({
         title: optionTitles[index] ?? "",
         value: o.value ?? "",
