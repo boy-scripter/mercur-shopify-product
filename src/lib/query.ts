@@ -17,7 +17,8 @@ export async function queryAll<T = Record<string, any>>(
       entity,
       fields,
       filters,
-      pagination: { skip, take: PAGE_SIZE },
+      // A fixed order, or a page could repeat some rows and miss others.
+      pagination: { skip, take: PAGE_SIZE, order: { id: "ASC" } },
     })
     rows.push(...(data as T[]))
     if (data.length < PAGE_SIZE) return rows

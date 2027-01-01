@@ -26,6 +26,8 @@ export const ShopifySyncEvents = {
 /** Metadata keys written on master products and variants. */
 export const PRODUCT_METADATA_KEY = "shopify_product_id"
 export const VARIANT_METADATA_KEY = "shopify_variant_id"
+/** The SKU the sync last gave an offer. An offer that still has it follows SKU changes in Shopify. */
+export const OFFER_SKU_METADATA_KEY = "shopify_sku"
 
 /** Recorded as `created_by` / `updated_by` on offers created by the sync. */
 export const SYNC_ACTOR = "shopify-sync"

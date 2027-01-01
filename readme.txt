@@ -124,7 +124,10 @@ tunnel (ngrok/Cloudflare). Invalid HMAC signatures get `401`.
   empty in Shopify does not overwrite the one entered in Mercur. This one query uses Shopify API
   version 2027-01, the first with packed dimensions.
 - **One offer per vendor/seller** on every variant, with the Shopify price,
-  your configured shipping profile, backorders allowed.
+  your configured shipping profile, backorders allowed. The existing offer is found by
+  variant, never by SKU, so a changed SKU updates the same offer. Its SKU follows Shopify
+  while it is still the one the sync gave it. An SKU changed by the vendor is kept. Offers from
+  before 0.1.3 need one sync first.
 
 ### Flow
 

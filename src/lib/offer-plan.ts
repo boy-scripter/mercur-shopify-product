@@ -1,7 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import type { CreateOfferDTO, UpdateOfferDTO } from "@mercurjs/types"
-import { SHOPIFY_SYNC_MODULE, SYNC_ACTOR, VARIANT_METADATA_KEY } from "./constants"
+import { OFFER_SKU_METADATA_KEY, SHOPIFY_SYNC_MODULE, SYNC_ACTOR, VARIANT_METADATA_KEY } from "./constants"
 import type { ShopifySyncModuleService } from "../modules/shopify-sync"
 import { OfferPrice, withShopifyPrice } from "./pricing"
 import { queryAll } from "./query"
@@ -28,6 +28,7 @@ type ExistingOffer = {
   id: string
   seller_id: string
   variant_id: string
+  sku: string | null
   manage_inventory: boolean
   allow_backorder: boolean
   metadata: Record<string, unknown> | null
@@ -39,6 +40,8 @@ type ExistingOffer = {
  * and the single configured shipping profile. New offers start with inventory
  * unmanaged and backorders allowed, so they are orderable straight away. Updates
  * send back each offer's current settings, so whatever is set in Mercur is kept.
+ * An offer is found by variant, never by SKU. Its SKU follows Shopify only while
+ * it is still the one the sync gave it, and the new one is free for that vendor.
  *
  * Returns the plan (for the workflow) plus a change summary (for previews):
  * `price_changes` counts offers whose base price actually differs, so a preview
@@ -75,6 +78,7 @@ export async function buildOfferPlan(args: {
       "id",
       "seller_id",
       "variant_id",
+      "sku",
       "manage_inventory",
       "allow_backorder",
       "metadata",
@@ -88,12 +92,19 @@ export async function buildOfferPlan(args: {
   )
   const offerByKey = new Map(existingOffers.map((o) => [`${o.seller_id}:${o.variant_id}`, o]))
 
+  const skuOf = (v: VariantMapping) => v.sku ?? `shopify-${v.shopify_variant_id}`
+  const sameSku = await queryAll<{ id: string; seller_id: string; sku: string }>(
+    container, "offer", ["id", "seller_id", "sku"], { sku: variants.map(skuOf) }
+  )
+  const takenSkus = new Set(sameSku.map((o) => `${o.seller_id}:${o.sku}`))
+
   const plan: OfferPlan = { create: [], update: [] }
   let priceChanges = 0
   for (const seller of sellers) {
     for (const variant of variants) {
       const amount = Number(variant.price)
       const existing = offerByKey.get(`${seller.id}:${variant.variant_id}`)
+      const sku = skuOf(variant)
       const metadata = { [VARIANT_METADATA_KEY]: variant.shopify_variant_id }
 
       if (existing) {
@@ -105,16 +116,20 @@ export async function buildOfferPlan(args: {
             p.max_quantity == null
         )
         if (!base || Number(base.amount) !== amount) priceChanges++
+        const followsShopify = existing.metadata?.[OFFER_SKU_METADATA_KEY] === existing.sku
+        const renames = followsShopify && existing.sku !== sku && !takenSkus.has(`${seller.id}:${sku}`)
+        if (renames) takenSkus.add(`${seller.id}:${sku}`)
+        const syncedSku = renames || existing.sku === sku ? { [OFFER_SKU_METADATA_KEY]: sku } : {}
         plan.update.push({
           id: existing.id,
+          ...(renames && { sku }),
           shipping_profile_id: shippingProfileId,
           manage_inventory: existing.manage_inventory,
           allow_backorder: existing.allow_backorder,
-          metadata: { ...(existing.metadata ?? {}), ...metadata },
+          metadata: { ...(existing.metadata ?? {}), ...metadata, ...syncedSku },
           prices,
         })
       } else {
-        const sku = variant.sku ?? `shopify-${variant.shopify_variant_id}`
         plan.create.push({
           seller_id: seller.id,
           created_by: SYNC_ACTOR,
@@ -123,7 +138,7 @@ export async function buildOfferPlan(args: {
           sku,
           manage_inventory: false,
           allow_backorder: true,
-          metadata,
+          metadata: { ...metadata, [OFFER_SKU_METADATA_KEY]: sku },
           prices: [{ amount, currency_code: currencyCode }],
           // Required by createOffersWorkflow. No SKU: inventory item SKUs are global.
           inventory_items: [{ title: variant.title }],
